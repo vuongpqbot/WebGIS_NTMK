@@ -1,0 +1,356 @@
+  <!DOCTYPE html>
+  <html lang="vi">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#123b4a">
+    <title>WebGIS ăn uống – Nguyễn Thị Minh Khai</title>
+
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
+    <link rel="stylesheet" href="cssNTMK.css">
+    <style>
+      .distance-control{margin-top:14px;padding-top:12px;border-top:1px solid #e7eeee;display:grid;gap:8px}
+      .distance-control label{font-size:13px;font-weight:700;color:#31515a}
+      .distance-control select{width:100%;padding:10px 12px;border:1px solid #d5e1e3;border-radius:10px;background:#fff;color:#24444d;font:inherit}
+      .distance-control small{font-size:11px;line-height:1.5;color:#71858a}
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">🍜</div>
+        <div>
+          <p class="eyebrow">WEBGIS • NHA TRANG</p>
+          <h1>Phân bố dịch vụ ăn uống</h1>
+          <p class="subtitle">Khu vực đường Nguyễn Thị Minh Khai</p>
+        </div>
+      </div>
+      <div class="topbar-tag"><span class="status-dot"></span> Bản đồ tương tác</div>
+    </header>
+
+    <main class="workspace">
+      <aside class="sidebar">
+        <div id="msg" class="status-message" role="status">Đang tải dữ liệu OpenStreetMap…</div>
+
+        <section class="panel-section">
+          <div class="section-heading">
+            <span class="section-number">01</span>
+            <div><h2>Tìm kiếm địa điểm</h2><p>Lọc nhanh theo tên cơ sở</p></div>
+          </div>
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input type="search" id="q" placeholder="Nhập tên quán..." aria-label="Tìm tên quán">
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-heading">
+            <span class="section-number">02</span>
+            <div><h2>Loại hình dịch vụ</h2><p>Bật hoặc tắt nhóm muốn xem</p></div>
+          </div>
+          <div id="types" class="type-list"></div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-heading">
+            <span class="section-number">03</span>
+            <div><h2>Công cụ phân tích</h2><p>Tùy chỉnh hiển thị không gian</p></div>
+          </div>
+          <div class="distance-control">
+            <label for="distance">Phạm vi quanh tuyến đường</label>
+            <select id="distance">
+              <option value="0">Tất cả điểm (0 m – không lọc)</option>
+              <option value="50">Trong phạm vi 50 m</option>
+              <option value="100">Trong phạm vi 100 m</option>
+            </select>
+            <small>Chỉ hiển thị cơ sở nằm trong khoảng cách đã chọn từ đường Nguyễn Thị Minh Khai.</small>
+          </div>
+          <label class="switch-row" for="heat">
+            <span><strong>Bản đồ nhiệt</strong><small>Thể hiện mật độ cơ sở</small></span>
+            <input type="checkbox" id="heat">
+            <span class="switch-ui"></span>
+          </label>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-heading">
+            <span class="section-number">04</span>
+            <div><h2>Cơ cấu loại hình</h2><p>Số lượng và tỷ lệ cơ sở đang hiển thị</p></div>
+          </div>
+          <div class="table-card"><table id="t1" class="data-table"></table></div>
+        </section>
+
+        <section class="panel-section data-section">
+          <div class="section-heading">
+            <span class="section-number">05</span>
+            <div><h2>Dữ liệu của nhóm</h2><p>Nạp hoặc xuất dữ liệu GeoJSON</p></div>
+          </div>
+          <label class="field-label" for="file">Chọn tệp GeoJSON (WGS84)</label>
+          <input type="file" id="file" accept=".geojson,.json" class="file-input">
+          <button id="exp" class="export-button" type="button">
+            <span aria-hidden="true">↓</span> Tải GeoJSON đang hiển thị
+          </button>
+        </section>
+
+        <footer class="sidebar-footer">Dữ liệu bản đồ © OpenStreetMap contributors</footer>
+      </aside>
+
+      <section class="map-panel" aria-label="Bản đồ phân bố dịch vụ ăn uống">
+        <div class="map-caption">
+          <span class="map-caption-dot"></span>
+          <span>PHÂN BỐ CƠ SỞ ĂN UỐNG</span>
+        </div>
+        <div id="map"></div>
+        <div class="map-legend">
+          <strong>Chú giải</strong>
+          <div><i class="legend-dot restaurant"></i> Nhà hàng / Hải sản</div>
+          <div><i class="legend-dot local-food"></i> Quán ăn địa phương</div>
+          <div><i class="legend-dot cafe"></i> Cà phê / Trà sữa</div>
+          <div><i class="legend-dot pub"></i> Quán nhậu / Bar – Pub</div>
+          <div><i class="legend-dot fast-food"></i> Thức ăn nhanh / Bánh ngọt</div>
+        </div>
+      </section>
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+    <script>
+      const G = [
+        ['Nhà hàng / Hải sản', '#d62828'],
+        ['Quán ăn địa phương / Bình dân', '#2a9d3f'],
+        ['Cà phê / Trà sữa', '#a65d1e'],
+        ['Quán nhậu / Bar – Pub', '#7b2cbf'],
+        ['Thức ăn nhanh / Bánh ngọt', '#e0a100']
+      ];
+
+      const $ = id => document.getElementById(id);
+      const map = L.map('map').setView([12.236, 109.192], 16);
+
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
+
+      const layer = L.layerGroup().addTo(map);
+      const base = L.layerGroup().addTo(map);
+      let roads = [], pts = [], shown = [], origin = null;
+
+      $('types').innerHTML = G.map((g, i) => `
+        <label class="type-option">
+          <input type="checkbox" class="ty" value="${i}" checked>
+          <span class="type-swatch" style="--type-color:${g[1]}"></span>
+          <span>${g[0]}</span>
+        </label>
+      `).join('');
+
+      function classify(p) {
+        const s = [p.Loai_Hinh, p.amenity, p.AMENITY, p.shop].find(v => v) || '';
+        const n = ((p.name || p.Ten_CS || p.NAME || '') + ' ' + (p.cuisine || '')).toLowerCase();
+        const k = G.findIndex(g => g[0] === p.Loai_Hinh);
+        if (k >= 0) return k;
+        if (/cafe|cà phê|trà|ice_cream/i.test(s)) return 2;
+        if (/bar|pub|nhậu/i.test(s)) return 3;
+        if (/fast|bakery|bánh ngọt/i.test(s)) return 4;
+        if (/bình dân|địa phương/i.test(s) || (!/hải sản|seafood/.test(n) && /cơm|bún|phở|bánh căn|bánh canh|hủ tiếu/.test(n))) return 1;
+        return 0;
+      }
+
+      const mpp = () => 156543 * Math.cos(12.236 * Math.PI / 180) / 2 ** map.getZoom();
+      const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+
+      // Tính khoảng cách từ một điểm đến đoạn gần nhất trên tuyến đường (mét).
+      function distanceToRoad(point) {
+        if (!roads.length) return Infinity;
+        let best = Infinity;
+        const lat0 = point[0] * Math.PI / 180;
+        const scaleX = 111320 * Math.cos(lat0);
+        const scaleY = 110540;
+        roads.forEach(line => {
+          for (let i = 0; i < line.length - 1; i++) {
+            const a = line[i], b = line[i + 1];
+            const ax = (a[1] - point[1]) * scaleX, ay = (a[0] - point[0]) * scaleY;
+            const bx = (b[1] - point[1]) * scaleX, by = (b[0] - point[0]) * scaleY;
+            const dx = bx - ax, dy = by - ay;
+            const len2 = dx * dx + dy * dy;
+            const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
+            const d = Math.hypot(ax + t * dx, ay + t * dy);
+            if (d < best) best = d;
+          }
+        });
+        return best;
+      }
+
+      function draw() {
+        layer.clearLayers();
+        base.clearLayers();
+
+        const q = $('q').value.toLowerCase();
+        const on = [...document.querySelectorAll('.ty:checked')].map(e => +e.value);
+
+        roads.forEach(r => {
+          L.polyline(r, { color: '#087e8b', weight: 3, opacity: .85 }).addTo(base);
+        });
+
+        const distance = Number($('distance').value || 0);
+        shown = pts.filter(p =>
+          on.includes(p.g) &&
+          p.name.toLowerCase().includes(q) &&
+          (distance === 0 || distanceToRoad(p.ll) <= distance)
+        );
+
+        if ($('heat').checked && shown.length) {
+          L.heatLayer(shown.map(p => p.ll), {
+            radius: Math.max(12, 100 / mpp()), blur: 20, max: 4, maxZoom: map.getZoom()
+          }).addTo(layer);
+        }
+
+        shown.forEach(p => {
+          L.circleMarker(p.ll, {
+            radius: 6, color: '#fff', weight: 1.5,
+            fillColor: G[p.g][1], fillOpacity: 1
+          }).bindPopup(
+            `<div class="popup-title">${esc(p.name)}</div>${G[p.g][0]}<br>${esc(p.addr)}` +
+            (origin ? `<br>Cách nút Trần Phú: ${Math.round(map.distance(origin, p.ll))} m` : '')
+          ).addTo(layer);
+        });
+
+        const N = shown.length;
+        const pc = n => N ? (n * 100 / N).toFixed(1) + '%' : '–';
+
+        $('t1').innerHTML =
+          '<tr><th>Nhóm</th><th>SL</th><th>%</th></tr>' +
+          G.map((g, i) => {
+            const n = shown.filter(p => p.g === i).length;
+            return `<tr><td><i class="table-dot" style="background:${g[1]}"></i>${g[0]}</td><td>${n}</td><td>${pc(n)}</td></tr>`;
+          }).join('') +
+          `<tr class="total-row"><th>Tổng</th><th>${N}</th><th>100%</th></tr>`;
+
+      }
+
+            async function load() {
+        // Overpass QL: bbox theo thứ tự Nam,Tây,Bắc,Đông.
+        // Truy vấn tuyến đường trước, sau đó lấy POI trong phạm vi 100 m quanh tuyến.
+        const query = `[out:json][timeout:60];
+          way["highway"]["name"~"Nguyễn Thị Minh Khai",i](12.20,109.17,12.26,109.21)->.r;
+          .r out geom;
+          (
+            nwr["amenity"~"^(restaurant|cafe|bar|pub|fast_food|ice_cream)$"](around.r:100);
+            nwr["shop"="bakery"](around.r:100);
+          );
+          out center;`;
+
+        const servers = [
+          'https://overpass-api.de/api/interpreter',
+          'https://overpass.kumi.systems/api/interpreter',
+          'https://overpass.nchc.org.tw/api/interpreter'
+        ];
+        let els = null;
+        let lastError = '';
+
+        $('msg').textContent = 'Đang tải dữ liệu OSM, vui lòng chờ…';
+        for (const server of servers) {
+          try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 70000);
+            let res;
+            try {
+              res = await fetch(server, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                body: new URLSearchParams({ data: query }),
+                signal: controller.signal
+              });
+            } finally {
+              clearTimeout(timer);
+            }
+            if (!res.ok) {
+              const detail = await res.text();
+              throw new Error('HTTP ' + res.status + (detail ? ': ' + detail.slice(0, 120) : ''));
+            }
+            const data = await res.json();
+            if (!data.elements) throw new Error('Máy chủ trả dữ liệu không đúng định dạng');
+            els = data.elements;
+            break;
+          } catch (err) {
+            lastError = err.name === 'AbortError' ? 'quá thời gian chờ' : err.message;
+            console.warn('Overpass lỗi tại ' + server, err);
+          }
+        }
+
+        if (els) {
+          roads = els.filter(e => e.geometry && e.tags && e.tags.highway)
+            .map(e => e.geometry.map(c => [c.lat, c.lon]));
+
+          if (roads.length) {
+            origin = roads.flat().reduce((a, b) => b[1] > a[1] ? b : a);
+            if (!pts.length) {
+              pts = els.filter(e => e.tags && !e.tags.highway && (e.lat != null || e.center))
+                .map(e => {
+                  const t = e.tags;
+                  const lat = e.lat ?? e.center?.lat;
+                  const lon = e.lon ?? e.center?.lon;
+                  if (lat == null || lon == null) return null;
+                  return {
+                    ll: [lat, lon],
+                    g: classify(t),
+                    name: t.name || '(chưa có tên)',
+                    addr: [t['addr:housenumber'], t['addr:street']].filter(Boolean).join(' ')
+                  };
+                }).filter(Boolean);
+            }
+            $('msg').textContent = `Đã tải OSM: ${pts.length} địa điểm.`;
+            map.fitBounds(L.latLngBounds(roads.flat()));
+          } else {
+            $('msg').textContent = 'OSM trả dữ liệu nhưng không tìm thấy tuyến Nguyễn Thị Minh Khai trong vùng truy vấn.';
+          }
+        } else {
+          $('msg').textContent = 'Không tải được OSM sau khi thử máy chủ dự phòng. Lỗi cuối: ' + lastError + '. Bạn có thể nạp file GeoJSON.';
+        }
+        draw();
+      }
+
+      $('file').onchange = async e => {
+        try {
+          const j = JSON.parse(await e.target.files[0].text());
+          const list = j.features.filter(f => f.geometry?.type === 'Point').map(f => {
+            const p = f.properties, [x, y] = f.geometry.coordinates;
+            return {
+              ll: [y, x], g: classify(p),
+              name: String(p.Ten_CS || p.name || p.NAME || '(chưa có tên)'),
+              addr: p.Dia_Chi || ''
+            };
+          });
+          if (!list.length || Math.abs(list[0].ll[0]) > 90) throw Error('cần file điểm ở hệ WGS84');
+          pts = list;
+          $('msg').textContent = 'Đang dùng dữ liệu của nhóm.';
+          draw();
+        } catch (err) {
+          $('msg').textContent = 'File lỗi: ' + err.message;
+        }
+      };
+
+      $('exp').onclick = () => {
+        const fc = {
+          type: 'FeatureCollection',
+          features: shown.map(p => ({
+            type: 'Feature',
+            properties: { Ten_CS: p.name, Loai_Hinh: G[p.g][0], Dia_Chi: p.addr },
+            geometry: { type: 'Point', coordinates: [p.ll[1], p.ll[0]] }
+          }))
+        };
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([JSON.stringify(fc)], { type: 'application/geo+json' }));
+        a.download = 'Diem_AnUong.geojson';
+        a.click();
+        URL.revokeObjectURL(a.href);
+      };
+
+      document.querySelectorAll('.ty, #heat').forEach(e => e.onchange = draw);
+      $('distance').onchange = draw;
+      $('q').oninput = draw;
+      map.on('zoomend', draw);
+      load();
+    </script>
+  </body>
+  </html>
